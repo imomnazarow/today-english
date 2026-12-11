@@ -1,5 +1,5 @@
-// Oddiy offline qo'llab-quvvatlaş. Yangi versiyada CACHE nomini özgartiring.
-const CACHE = "today-english-v2";
+// Offline qo'llab-quvvatlaş. Yangi versiyada CACHE nomini özgartiring.
+const CACHE = "today-english-v3";
 const SHELL = [
   "/",
   "/manifest.webmanifest",
@@ -9,7 +9,22 @@ const SHELL = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
+  e.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      await cache.addAll(SHELL);
+      try {
+        // Vite'ning hash'li JS/CSS fayllarini ham oldindan keşlaymiz
+        const html = await (await fetch("/", { cache: "no-store" })).text();
+        const assets = [
+          ...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g),
+        ].map((m) => m[1]);
+        await cache.addAll(assets);
+      } catch {
+        /* ignore */
+      }
+    })(),
+  );
   self.skipWaiting();
 });
 
@@ -30,20 +45,25 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin)
     return;
-  // Sahifa: avval internet, bölmasa keş
+
+  // Sahifa: avval internet, bölmasa keşdagi "/"
   if (req.mode === "navigate") {
     e.respondWith(fetch(req).catch(() => caches.match("/")));
     return;
   }
+
   // Qolganlari: keşdan ber, fonda yangila
   e.respondWith(
     caches.match(req).then((hit) => {
       const net = fetch(req)
         .then((res) => {
-          if (res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
+          if (res.ok) {
+            const copy = res.clone(); // clone darhol qilinişi kerak
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
           return res;
         })
-        .catch(() => hit);
+        .catch(() => hit || Response.error());
       return hit || net;
     }),
   );
