@@ -32,7 +32,7 @@ export default function App() {
         <div className="row between">
           <button onClick={() => setDate(shift(date, -1))}>←</button>
           <div className="center">
-            <h1>{n >= 1 ? `Kun ${n}` : 'Boşlanmagan'}</h1>
+            <h1>{n >= 1 ? `Kun ${n} · ${plan.week}-hafta` : 'Boşlanmagan'}</h1>
             <div className="muted">
               {DAY_NAMES[date.getDay()]}, {date.getDate()}-{MONTH_NAMES[date.getMonth()]} {date.getFullYear()}
             </div>

@@ -18,26 +18,33 @@ export const TOTAL_LESSONS = LESSONS.length
 
 const range = (a, b) => Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i)
 
+const weekStartOf = (n) => n - ((dateOf(n).getDay() + 6) % 7) // duşanba kunining raqami
+export const weekNumber = (n) => Math.floor((weekStartOf(n) - weekStartOf(1)) / 7) + 1
+
+// Yakşanba kuni oldingi haftalar ham takrorlansinmi? (hozircha yöq: faqat şu haftaning özi)
+const PREV_WEEK_ON_SUNDAY = false
+
 /**
- * n-kun uchun reja.
+ * n-kun uchun reja (hafta: duşanba–yakşanba).
  *  - Har kuni: yangi lüğat (n-kun).
- *  - Hafta (duşanbadan yakşanbagacha) içida: hafta boşidan bügüngaça bölgan kunlar takrorlanadi.
- *  - Duşanba: oldingi Şanba + Yakşanba; Seşanba: oldingi Yakşanba (+ Duşanba) — hafta oxiri kam takrorlanmasligi uçun.
- *  - Yakşanba: haftalik takrorlaş + (2-haftadan boşlab) oldingi hafta sözlari.
+ *  - Şu haftaning oldingi kunlari takrorlanadi:
+ *      Duşanba: —, Seşanba: Duş, Çor: Duş–Seş, Pay: Duş–Çor, Juma: Duş–Pay, Şanba: Duş–Juma,
+ *      Yakşanba: Duş–Şanba (haftalik to'liq takrorlaş).
+ *  - Oldingi hafta oxiri: Duşanba: oldingi Şanba + Yakşanba; Seşanba: oldingi Yakşanba; Çorşanbadan boşlab yöq.
  */
 export function planFor(n) {
   const wd = dateOf(n).getDay() // 0 = Yakşanba
-  const weekStart = n - ((wd + 6) % 7) // duşanba kunining raqami
+  const ws = weekStartOf(n)
   const review = []
   const add = (nums, tag) =>
     nums.filter((k) => k >= 1 && k < n && lessonOf(k)).forEach((k) => review.push({ lesson: lessonOf(k), tag }))
 
-  if (wd === 1) add([n - 2, n - 1], 'carry')
-  else if (wd === 2) add([n - 2], 'carry')
-  add(range(Math.max(1, weekStart), n - 1), 'week')
-  if (wd === 0 && weekStart > 1) add(range(Math.max(1, weekStart - 7), weekStart - 1), 'prevweek')
+  if (wd === 1) add([n - 2, n - 1], 'carry') // oldingi Şanba, Yakşanba
+  else if (wd === 2) add([n - 2], 'carry') // oldingi Yakşanba
+  add(range(Math.max(1, ws), n - 1), 'week')
+  if (PREV_WEEK_ON_SUNDAY && wd === 0) add(range(Math.max(1, ws - 7), ws - 1), 'prevweek')
 
-  return { n, date: dateOf(n), wd, newLesson: lessonOf(n), review }
+  return { n, date: dateOf(n), wd, week: weekNumber(n), newLesson: lessonOf(n), review }
 }
 
 export const tagLabel = (tag, wd) =>
