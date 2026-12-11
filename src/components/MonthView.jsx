@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { FiChevronLeft, FiChevronRight, FiCheck } from 'react-icons/fi'
 import { MONTH_NAMES, keyOf, numberOf, TOTAL_LESSONS } from '../lib/schedule'
 
 export default function MonthView({ date, done, onPick }) {
@@ -16,9 +17,9 @@ export default function MonthView({ date, done, onPick }) {
   return (
     <div>
       <div className="row between">
-        <button onClick={() => shift(-1)}>←</button>
+        <button onClick={() => shift(-1)} aria-label="Oldingi oy"><FiChevronLeft /></button>
         <b>{MONTH_NAMES[view.m]} {view.y}</b>
-        <button onClick={() => shift(1)}>→</button>
+        <button onClick={() => shift(1)} aria-label="Keyingi oy"><FiChevronRight /></button>
       </div>
       <div className="cal">
         {['Du', 'Se', 'Ço', 'Pa', 'Ju', 'Şa', 'Ya'].map((d) => <div key={d} className="muted center">{d}</div>)}
@@ -32,7 +33,7 @@ export default function MonthView({ date, done, onPick }) {
             <button key={i} className={`cell ${k === today ? 'today' : ''} ${keyOf(date) === k ? 'sel' : ''}`} onClick={() => onPick(dt)}>
               <span>{d}</span>
               <small className={has ? '' : 'muted'}>{n >= 1 ? `K${n}` : ''}</small>
-              {done[k] && <i>✓</i>}
+              {done[k] && <i><FiCheck /></i>}
             </button>
           )
         })}
