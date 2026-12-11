@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FiChevronLeft, FiChevronRight, FiVolume2, FiShuffle, FiCheck, FiX, FiRotateCcw, FiRepeat, FiCheckCircle, FiXCircle } from 'react-icons/fi'
 import { speak } from '../lib/storage'
 
@@ -11,9 +11,13 @@ export default function Flashcards({ cards, progress, onMark }) {
   const [flip, setFlip] = useState(false)
   const [session, setSession] = useState({}) // key -> true (bildim) | false (bilmadim)
   const [finished, setFinished] = useState(false)
+  const [dx, setDx] = useState(0) // sürilgan masofa
+  const [dragging, setDragging] = useState(false)
+  const [fly, setFly] = useState(null) // 'l' | 'r'
+  const drag = useRef({ x: 0, moved: false })
 
   const pick = (f) => cards.filter((c) => (f === 'all' ? true : f === 'new' ? !progress[c.key] : progress[c.key]?.s === 'u'))
-  const start = (list) => { setDeck(list); setI(0); setFlip(false); setSession({}); setFinished(false) }
+  const start = (list) => { setDeck(list); setI(0); setFlip(false); setSession({}); setFinished(false); setDx(0); setFly(null) }
   const changeFilter = (f) => { setFilter(f); start(pick(f)) }
   const go = (d) => { setFlip(false); setI((x) => (x + d + deck.length) % deck.length) }
   const shuffle = () => { setDeck((dk) => [...dk].sort(() => Math.random() - 0.5)); setI(0); setFlip(false) }
@@ -24,8 +28,37 @@ export default function Flashcards({ cards, progress, onMark }) {
     onMark(card.key, known)
     setSession((s) => ({ ...s, [card.key]: known }))
     setFlip(false)
+    setDx(0)
+    setFly(null)
     if (i + 1 < deck.length) setI(i + 1)
     else setFinished(true)
+  }
+
+  // Kartani uçirib yuborish animatsiyasi, so'ng javobni saqlaş
+  const swipe = (known) => {
+    if (fly || !card) return
+    setFly(known ? 'r' : 'l')
+    setTimeout(() => answer(known), 180)
+  }
+
+  const onDown = (e) => {
+    if (fly) return
+    drag.current = { x: e.clientX, moved: false }
+    setDragging(true)
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const onMove = (e) => {
+    if (!dragging) return
+    const d = e.clientX - drag.current.x
+    if (Math.abs(d) > 8) drag.current.moved = true
+    setDx(d)
+  }
+  const onUp = () => {
+    if (!dragging) return
+    setDragging(false)
+    if (dx > 100) swipe(true)
+    else if (dx < -100) swipe(false)
+    else setDx(0)
   }
 
   useEffect(() => {
@@ -34,8 +67,8 @@ export default function Flashcards({ cards, progress, onMark }) {
       if (e.key === 'ArrowRight') go(1)
       else if (e.key === 'ArrowLeft') go(-1)
       else if (e.key === ' ') { e.preventDefault(); setFlip((f) => !f) }
-      else if (e.key === '1') answer(false)
-      else if (e.key === '2') answer(true)
+      else if (e.key === '1') swipe(false)
+      else if (e.key === '2') swipe(true)
     }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
@@ -79,7 +112,22 @@ export default function Flashcards({ cards, progress, onMark }) {
     <div className="fc">
       {chips}
       <div className="muted center">{i + 1} / {deck.length} · Kun {card.day}</div>
-      <div className={`card ${flip ? 'back' : ''}`} onClick={() => setFlip((f) => !f)}>
+      <div
+        className={`card ${flip ? 'back' : ''} ${dx > 40 ? 'go-ok' : dx < -40 ? 'go-bad' : ''}`}
+        style={{
+          transform: fly
+            ? `translateX(${fly === 'r' ? 130 : -130}%) rotate(${fly === 'r' ? 18 : -18}deg)`
+            : `translateX(${dx}px) rotate(${dx / 20}deg)`,
+          transition: dragging ? 'none' : 'transform .18s ease',
+        }}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        onClick={() => { if (!drag.current.moved) setFlip((f) => !f) }}
+      >
+        <span className="stamp bad" style={{ opacity: Math.min(Math.max(-dx, 0) / 100, 1) }}>Bilmadim</span>
+        <span className="stamp ok" style={{ opacity: Math.min(Math.max(dx, 0) / 100, 1) }}>Bildim</span>
         {st === 'k' && <FiCheckCircle className="corner ok" />}
         {st === 'u' && <FiXCircle className="corner bad" />}
         {!flip ? (
@@ -96,9 +144,10 @@ export default function Flashcards({ cards, progress, onMark }) {
           </div>
         )}
       </div>
+      <div className="muted center">← chapga: bilmadim · ö'ngga: bildim →</div>
       <div className="row center">
-        <button className="answer bad" onClick={() => answer(false)}><FiX /> Bilmadim</button>
-        <button className="answer ok" onClick={() => answer(true)}><FiCheck /> Bildim</button>
+        <button className="answer bad" onClick={() => swipe(false)}><FiX /> Bilmadim</button>
+        <button className="answer ok" onClick={() => swipe(true)}><FiCheck /> Bildim</button>
       </div>
       <div className="row center">
         <button onClick={() => go(-1)} aria-label="Oldingi"><FiChevronLeft /></button>
